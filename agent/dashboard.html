@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor &amp; Pine · Call dashboard</title>
+<style>
+  :root {
+    --bg: #f5f2eb; --panel: #ffffff; --ink: #1c2925; --muted: #6a7a73; --line: #e4ded2; --grid: #efeae0;
+    --pine: #1f4d3f; --pine-soft: #e3ece7; --good: #2f7d5a; --warn: #b7791f; --bad: #b4443a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); color: var(--ink); background: var(--bg); -webkit-font-smoothing: antialiased; }
+  header { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line);
+           background: rgba(255,255,255,.75); position: sticky; top: 0; z-index: 5; backdrop-filter: blur(8px); }
+  .mark { width: 36px; height: 36px; border-radius: 10px; background: var(--pine); color: #f5efe2; display: grid; place-items: center;
+          font-family: var(--serif); font-size: 14px; }
+  h1 { margin: 0; font-family: var(--serif); font-size: 19px; font-weight: 600; }
+  header p { margin: 1px 0 0; font-size: 12.5px; color: var(--muted); }
+  .spacer { flex: 1; }
+  h1, .badge { white-space: nowrap; }
+  @media (max-width: 980px) { #llm { display: none; } }
+  @media (max-width: 640px) { header p { display: none; } }
+  .badge { font-size: 12px; color: var(--muted); border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+           padding: 5px 11px; text-decoration: none; white-space: nowrap; }
+  .badge b { color: var(--ink); }
+  main { max-width: 1180px; margin: 0 auto; padding: 20px 24px 60px; }
+  .filters { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  select, .seg button { font: inherit; font-size: 13.5px; color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+           border-radius: 10px; padding: 7px 10px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .seg button { border: 0; border-radius: 0; cursor: pointer; padding: 7px 12px; }
+  .seg button.on { background: var(--pine); color: #fff; }
+  .live { font-size: 13px; color: var(--muted); }
+  .live b { color: var(--ink); }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 22px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+  .tile .k { font-size: 12px; color: var(--muted); }
+  .tile .v { font-size: 26px; font-weight: 600; margin: 4px 0 2px; font-variant-numeric: tabular-nums; letter-spacing: -.3px; }
+  .tile .s { font-size: 12px; color: var(--muted); line-height: 1.4; }
+  .ok::before { content: "✓ "; color: var(--good); font-weight: 700; }
+  .warnmark::before { content: "⚠ "; color: var(--warn); }
+  h2 { font-family: var(--serif); font-size: 17px; font-weight: 600; margin: 26px 0 10px; }
+  h2 small { font-family: var(--sans); font-size: 12.5px; color: var(--muted); font-weight: 400; margin-left: 6px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow-x: auto; }
+  #callers, #calls, #callbacks { min-width: 720px; }
+  table.turns { min-width: 820px; }
+  .turns td:nth-child(2) { min-width: 320px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 9px 12px; border-bottom: 1px solid var(--line);
+       background: #fbfaf7; white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.click { cursor: pointer; }
+  tr.click:hover td { background: #faf8f3; }
+  tr.sel td { background: var(--pine-soft) !important; }
+  .muted { color: var(--muted); }
+  .tag { display: inline-block; font-size: 11px; border: 1px solid var(--line); border-radius: 999px; padding: 1px 7px; margin: 1px 3px 1px 0;
+         color: var(--muted); white-space: nowrap; }
+  .tag.flag { border-color: #e8c9a0; color: #7a5212; background: #fbf3e6; }
+  .chip { display: inline-block; font-size: 11px; background: var(--pine-soft); color: var(--pine); border-radius: 6px; padding: 1px 6px;
+          margin: 1px 3px 1px 0; }
+  .empty { padding: 28px; text-align: center; color: var(--muted); font-size: 14px; }
+  .turns td { font-size: 12.5px; }
+  .q { font-weight: 500; }
+  .a { color: #34443f; margin-top: 3px; line-height: 1.45; }
+  /* V2V bar: one series, one hue, 2 s target line */
+  .bar { position: relative; width: 150px; height: 14px; }
+  .bar .fill { position: absolute; left: 0; top: 2px; height: 10px; background: var(--pine); border-radius: 0 4px 4px 0; }
+  .bar .target { position: absolute; top: -2px; bottom: -2px; width: 0; border-left: 1.5px dashed var(--muted); }
+  .barcell { white-space: nowrap; }
+  .barcell span { font-variant-numeric: tabular-nums; margin-left: 6px; }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; line-height: 1.5; padding: 8px 10px;
+         border-radius: 8px; opacity: 0; transition: opacity .1s; z-index: 20; white-space: nowrap; }
+  .legendnote { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+  .stars { color: var(--ink); font-weight: 600; }
+  .cb-head { display: flex; align-items: baseline; gap: 10px; }
+  .cb-head label { margin-left: auto; font-size: 12.5px; color: var(--muted); display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .count { display: inline-block; min-width: 22px; padding: 1px 8px; border-radius: 999px; background: var(--pine); color: #fff;
+           font: 600 12px var(--sans); text-align: center; }
+  .count.zero { background: var(--line); color: var(--muted); }
+  #callbacks td { vertical-align: top; }
+  .phone { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--pine); font-weight: 600; text-decoration: none; }
+  .nophone { color: var(--warn); white-space: nowrap; }
+  .nophone::before { content: "⚠ "; }
+  .why { max-width: 420px; }
+  .why .ask { color: var(--muted); font-size: 12px; margin-top: 3px; }
+  .btn { font: 500 12.5px var(--sans); border: 1px solid var(--pine); background: var(--pine); color: #fff; border-radius: 8px;
+         padding: 5px 10px; cursor: pointer; white-space: nowrap; }
+  .btn.ghost { background: transparent; color: var(--pine); }
+  .done-row td { color: var(--muted); }
+  .done-row .phone { color: var(--muted); font-weight: 400; }
+  a.link { color: var(--pine); cursor: pointer; text-decoration: underline; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">H&amp;P</div>
+  <div><h1>Call dashboard</h1><p>Every call by caller: speed, tokens, number checks and the caller's rating</p></div>
+  <div class="spacer"></div>
+  <span class="badge" id="llm">LLM <b>…</b></span>
+  <a class="badge" href="/">← Back to the call</a>
+</header>
+<main>
+  <div class="filters">
+    <select id="caller" aria-label="Caller"><option value="">All callers</option></select>
+    <div class="seg" id="range">
+      <button data-r="today">Today</button><button data-r="7d">7 days</button><button data-r="all" class="on">All</button>
+    </div>
+    <span class="spacer"></span>
+    <span class="live" id="live"></span>
+  </div>
+
+  <div class="cb-head"><h2 style="margin-top:6px">Callbacks to make <span class="count" id="cbCount">0</span></h2>
+    <label><input type="checkbox" id="showDone"> show done</label></div>
+  <div class="card" style="margin-bottom:22px"><table id="callbacks"></table></div>
+
+  <div class="tiles" id="tiles"></div>
+
+  <h2>Callers <small>click a caller to see only their calls</small></h2>
+  <div class="card"><table id="callers"></table></div>
+
+  <h2>Calls <small>click a call to see every turn</small></h2>
+  <div class="card"><table id="calls"></table></div>
+
+  <div id="detail"></div>
+</main>
+<div id="tip"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const secs = (ms) => ms == null ? "–" : (ms / 1000).toFixed(2) + " s";
+const num = (n) => (n || 0).toLocaleString();
+const when = (t) => new Date(t * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const dur = (a, b) => { const s = Math.max(0, Math.round(b - a)); return s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`; };
+const median = (xs) => { if (!xs.length) return null; const v = [...xs].sort((a, b) => a - b), m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
+const pct = (xs, p) => { if (!xs.length) return null; const v = [...xs].sort((a, b) => a - b); return v[Math.min(v.length - 1, Math.ceil(p / 100 * v.length) - 1)]; };
+const page = (s) => String(s).replace(/\.md$/, "").replace(/^\d+-/, "").replace(/-/g, " ");
+const TAG = { greeting: "small talk", how_are_you: "small talk", ack: "small talk", thanks: "small talk", repeat: "repeated",
+  goodbye: "rating asked", rating: "rating", unclear: "didn't catch", not_in_kb: "not in KB", out_of_scope: "refused",
+  no_content: "no question", too_long: "too long", call_limit: "call limit", callback: "callback" };
+
+let DATA = { calls: [] }, CALLER = "", RANGE = "all", OPEN = null;
+
+function inRange(c) {
+  if (RANGE === "all") return true;
+  const now = Date.now() / 1000, d = new Date(); d.setHours(0, 0, 0, 0);
+  return RANGE === "today" ? c.started >= d.getTime() / 1000 : c.started >= now - 7 * 86400;
+}
+function allCalls() { return DATA.calls.concat(DATA.live && DATA.live.turns.length ? [{ ...DATA.live, live: true }] : []); }
+function shown() { return allCalls().filter((c) => inRange(c) && (!CALLER || c.caller.id === CALLER)); }
+const turnsOf = (calls) => calls.flatMap((c) => c.turns);
+const tokens = (u) => u ? (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0) : 0;
+const llmV2V = (turns) => turns.filter((t) => t.usage && Object.keys(t.usage).length && t.latency && t.latency.v2v != null).map((t) => t.latency.v2v);
+
+function tiles() {
+  const calls = shown(), turns = turnsOf(calls), target = DATA.target_ms || 2000;
+  const v = llmV2V(turns), fixed = turns.filter((t) => t.blocked && t.latency && t.latency.v2v != null).map((t) => t.latency.v2v);
+  const under = v.filter((x) => x < target).length;
+  const tk = turns.reduce((a, t) => { const u = t.usage || {}; a.in += u.input_tokens || 0; a.cr += u.cache_read_input_tokens || 0;
+    a.cw += u.cache_creation_input_tokens || 0; a.out += u.output_tokens || 0; return a; }, { in: 0, cr: 0, cw: 0, out: 0 });
+  const total = tk.in + tk.cr + tk.cw + tk.out, llmTurns = turns.filter((t) => t.usage && Object.keys(t.usage).length);
+  const rated = calls.filter((c) => c.feedback && c.feedback.rating || c.rating).map((c) => (c.feedback && c.feedback.rating) || c.rating);
+  const unsup = llmTurns.filter((t) => t.unsupported && t.unsupported.length);
+  const interrupted = turns.filter((t) => t.interrupted).length;
+  const refused = turns.filter((t) => ["out_of_scope", "not_in_kb", "too_long", "no_content"].includes(t.blocked)).length;
+  const unclear = turns.filter((t) => t.blocked === "unclear").length;
+  const callers = new Set(calls.map((c) => c.caller.id)).size;
+  $("tiles").innerHTML = [
+    ["Calls", num(calls.length), `${callers} caller${callers === 1 ? "" : "s"} · ${num(turns.length)} turns`],
+    ["Voice-to-voice p50 (LLM answers)", secs(median(v)),
+      v.length ? `<span class="${under === v.length ? "ok" : "warnmark"}">${under} of ${v.length} under ${secs(target)}</span> · p95 ${secs(pct(v, 95))}` : "no LLM answers yet"],
+    ["Fixed replies p50", secs(median(fixed)), "small talk, refusals, rating: no LLM"],
+    ["Tokens", num(total), `${num(Math.round(total / Math.max(1, calls.length)))} per call · ${num(Math.round(total / Math.max(1, llmTurns.length)))} per LLM answer`],
+    ["Token mix", total ? `${Math.round(100 * tk.cr / Math.max(1, tk.in + tk.cr + tk.cw))}%` : "–",
+      `of input read from cache · in ${num(tk.in)} · cache write ${num(tk.cw)} · out ${num(tk.out)}`],
+    ["Never makes things up", llmTurns.length ? `${llmTurns.length - unsup.length}/${llmTurns.length}` : "–",
+      unsup.length ? `<span class="warnmark">${unsup.length} answer(s) had numbers not in its pages</span>` : `<span class="ok">every number traced to its pages</span>`],
+    ["Caller rating", rated.length ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) + " / 5" : "–", `${rated.length} of ${calls.length} calls rated`],
+    ["Interruptions · refusals", `${interrupted} · ${refused}`, `${unclear} "didn't catch that"`],
+    ["Callbacks booked", String(turns.filter((t) => t.callback_id).length),
+      `${(DATA.callbacks || []).filter((c) => c.status === "open" && (!CALLER || c.caller.id === CALLER)).length} still to call`],
+  ].map(([k, val, s]) => `<div class="tile"><div class="k">${k}</div><div class="v">${val}</div><div class="s">${s}</div></div>`).join("");
+}
+
+function callersTable() {
+  const by = new Map();
+  for (const c of allCalls().filter(inRange)) {
+    const r = by.get(c.caller.id) || { id: c.caller.id, name: c.caller.name, calls: [], };
+    r.calls.push(c); r.name = c.caller.name || r.name; by.set(c.caller.id, r);
+  }
+  const rows = [...by.values()].sort((a, b) => Math.max(...b.calls.map((c) => c.started)) - Math.max(...a.calls.map((c) => c.started)));
+  $("caller").innerHTML = `<option value="">All callers</option>` + rows.map((r) => `<option value="${esc(r.id)}" ${r.id === CALLER ? "selected" : ""}>${esc(r.name)}${r.name !== r.id ? ` (${esc(r.id)})` : ""}</option>`).join("");
+  if (!rows.length) { $("callers").innerHTML = `<tr><td class="empty">No calls yet. Start one on the call page.</td></tr>`; return; }
+  $("callers").innerHTML = `<tr><th>Caller</th><th>Customer ID</th><th class="n">Calls</th><th class="n">Turns</th><th class="n">V2V p50</th><th class="n">Tokens</th><th class="n">Rating</th><th>Last call</th></tr>` +
+    rows.map((r) => {
+      const turns = turnsOf(r.calls), rated = r.calls.map((c) => (c.feedback && c.feedback.rating) || c.rating).filter(Boolean);
+      return `<tr class="click ${r.id === CALLER ? "sel" : ""}" data-id="${esc(r.id)}"><td class="q">${esc(r.name)}</td><td class="muted">${esc(r.id)}</td>
+        <td class="n">${r.calls.length}</td><td class="n">${turns.length}</td><td class="n">${secs(median(llmV2V(turns)))}</td>
+        <td class="n">${num(turns.reduce((a, t) => a + tokens(t.usage), 0))}</td>
+        <td class="n">${rated.length ? (rated.reduce((a, b) => a + b, 0) / rated.length).toFixed(1) : "–"}</td>
+        <td class="muted">${when(Math.max(...r.calls.map((c) => c.started)))}</td></tr>`;
+    }).join("");
+  $("callers").querySelectorAll("tr.click").forEach((tr) => tr.onclick = () => { CALLER = CALLER === tr.dataset.id ? "" : tr.dataset.id; OPEN = null; render(); });
+}
+
+function callsTable() {
+  const calls = shown().sort((a, b) => b.started - a.started);
+  if (!calls.length) { $("calls").innerHTML = `<tr><td class="empty">No calls in this range.</td></tr>`; $("detail").innerHTML = ""; return; }
+  $("calls").innerHTML = `<tr><th>Started</th><th>Caller</th><th class="n">Length</th><th class="n">Turns</th><th class="n">LLM</th><th class="n">V2V p50</th><th class="n">Tokens</th><th>Flags</th><th>Rating</th><th>Ended</th></tr>` +
+    calls.map((c) => {
+      const t = c.turns, fb = c.feedback || {}, rating = fb.rating || c.rating;
+      const flags = [];
+      const unsup = t.filter((x) => x.unsupported && x.unsupported.length).length;
+      if (unsup) flags.push(`<span class="tag flag">⚠ ${unsup} unchecked number</span>`);
+      const intr = t.filter((x) => x.interrupted).length; if (intr) flags.push(`<span class="tag">${intr} interrupted</span>`);
+      const ref = t.filter((x) => ["out_of_scope", "not_in_kb", "too_long", "no_content"].includes(x.blocked)).length; if (ref) flags.push(`<span class="tag">${ref} refused</span>`);
+      const unc = t.filter((x) => x.blocked === "unclear").length; if (unc) flags.push(`<span class="tag">${unc} didn't catch</span>`);
+      const fu = t.filter((x) => x.followup).length; if (fu) flags.push(`<span class="tag">${fu} follow-up</span>`);
+      return `<tr class="click ${c.call_id === OPEN ? "sel" : ""}" data-id="${esc(c.call_id)}"><td>${when(c.started)}${c.live ? ' <span class="tag flag">live</span>' : ""}</td>
+        <td class="q">${esc(c.caller.name)}</td><td class="n">${dur(c.started, c.ended || Date.now() / 1000)}</td><td class="n">${t.length}</td>
+        <td class="n">${t.filter((x) => x.usage && Object.keys(x.usage).length).length}</td><td class="n">${secs(median(llmV2V(t)))}</td>
+        <td class="n">${num(t.reduce((a, x) => a + tokens(x.usage), 0))}</td><td>${flags.join("") || '<span class="muted">–</span>'}</td>
+        <td>${rating ? `<span class="stars">${rating}/5</span>` : '<span class="muted">–</span>'}${fb.comment ? `<div class="muted" style="max-width:220px">“${esc(fb.comment)}”</div>` : ""}</td>
+        <td class="muted">${esc(c.live ? "in progress" : c.end_reason || "")}</td></tr>`;
+    }).join("");
+  $("calls").querySelectorAll("tr.click").forEach((tr) => tr.onclick = () => { OPEN = OPEN === tr.dataset.id ? null : tr.dataset.id; render(); });
+  detail(calls.find((c) => c.call_id === OPEN));
+}
+
+function detail(c) {
+  if (!c) { $("detail").innerHTML = ""; return; }
+  const target = DATA.target_ms || 2000;
+  const max = Math.max(target * 1.5, ...c.turns.map((t) => (t.latency && t.latency.v2v) || 0));
+  const x = (ms) => Math.min(100, 100 * ms / max);
+  $("detail").innerHTML = `<h2>${esc(c.caller.name)} · ${when(c.started)} <small>${c.turns.length} turns · call ${esc(c.call_id)}</small></h2>
+    <div class="card"><table class="turns"><tr><th>#</th><th>Caller said → agent said</th><th>Pages</th><th>Voice-to-voice</th><th class="n">Tokens in · cache · out</th></tr>
+    ${c.turns.map((t, i) => {
+      const L = t.latency || {}, u = t.usage || {}, tags = [];
+      if (t.blocked) tags.push(`<span class="tag">${esc(TAG[t.blocked] || t.blocked)}</span>`);
+      if (t.followup) tags.push(`<span class="tag">follow-up</span>`);
+      if (t.cache_hit) tags.push(`<span class="tag">saved answer</span>`);
+      if (t.interrupted) tags.push(`<span class="tag">interrupted</span>`);
+      if (t.callback_id) tags.push(`<span class="tag flag">callback booked</span>`);
+      if (t.unsupported && t.unsupported.length) tags.push(`<span class="tag flag">⚠ numbers not in its pages: ${esc(t.unsupported.join(", "))}</span>`);
+      const tip = `stt ${L.stt ?? "–"} ms · retrieval ${L.retrieval ?? "–"} ms · LLM first token ${L.ttft ?? "–"} ms · first audio ${L.tts_first_audio ?? "–"} ms`;
+      const bar = L.v2v != null ? `<div class="barcell" data-tip="${esc(tip)}"><div class="bar" style="display:inline-block;vertical-align:middle">
+          <div class="fill" style="width:${x(L.v2v)}%"></div><div class="target" style="left:${x(target)}%"></div></div><span>${secs(L.v2v)}</span></div>` : '<span class="muted">typed</span>';
+      const tk = Object.keys(u).length ? `${num(u.input_tokens)} · ${num((u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0))} · ${num(u.output_tokens)}${u.estimated ? "*" : ""}` : '<span class="muted">0 (no LLM)</span>';
+      return `<tr><td class="muted">${i + 1}</td><td><div class="q">${esc(t.question)}</div><div class="a">${esc(t.answer)}</div>${tags.length ? `<div style="margin-top:4px">${tags.join("")}</div>` : ""}</td>
+        <td>${(t.sources || []).slice(0, 4).map((s) => `<span class="chip">${esc(page(s))}</span>`).join("<br>") || '<span class="muted">–</span>'}</td>
+        <td>${bar}</td><td class="n">${tk}</td></tr>`;
+    }).join("")}</table></div>
+    <p class="legendnote">Bar: end of caller's speech → first audio. Dashed line: ${secs(target)} target. Hover a bar for the split by stage. * estimated (answer cut off by an interruption).</p>`;
+  $("detail").querySelectorAll("[data-tip]").forEach((el) => {
+    el.onmousemove = (e) => { const tp = $("tip"); tp.textContent = el.dataset.tip; tp.style.opacity = 1; tp.style.left = (e.clientX + 12) + "px"; tp.style.top = (e.clientY + 14) + "px"; };
+    el.onmouseleave = () => { $("tip").style.opacity = 0; };
+  });
+}
+
+const ago = (t) => { const s = Date.now() / 1000 - t; return s < 60 ? "just now" : s < 3600 ? `${Math.round(s / 60)} min ago`
+  : s < 86400 ? `${Math.round(s / 3600)} h ago` : when(t); };
+function callbacksTable() {
+  const all = (DATA.callbacks || []).filter((c) => !CALLER || c.caller.id === CALLER);
+  const open = all.filter((c) => c.status === "open");
+  $("cbCount").textContent = open.length;
+  $("cbCount").classList.toggle("zero", !open.length);
+  const rows = $("showDone").checked ? all : open;
+  if (!rows.length) {
+    $("callbacks").innerHTML = `<tr><td class="empty">${all.length ? "Nobody waiting for a call back." : "No callbacks yet. When a caller asks for a person, or says yes to being connected with the team, they appear here."}</td></tr>`;
+    return;
+  }
+  $("callbacks").innerHTML = `<tr><th>Requested</th><th>Caller</th><th>Phone</th><th>What it's about</th><th>Call</th><th></th></tr>` +
+    rows.map((c) => {
+      const done = c.status !== "open";
+      const phone = c.phone ? `<a class="phone" href="tel:${esc(c.phone.replace(/[^\d+]/g, ""))}">${esc(c.phone)}</a>`
+        : `<span class="nophone">no number${c.caller.id !== "guest" ? ": use the account" : ""}</span>`;
+      return `<tr class="${done ? "done-row" : ""}"><td>${ago(c.requested)}<div class="muted" style="font-size:12px">${when(c.requested)}</div></td>
+        <td class="q">${esc(c.caller.name)}<div class="muted" style="font-size:12px">${esc(c.caller.id)}</div></td>
+        <td>${phone}</td>
+        <td class="why">${esc(c.reason)}<div class="ask">Caller: “${esc(c.request)}”</div></td>
+        <td>${c.call_id ? `<a class="link" data-call="${esc(c.call_id)}">open call</a>` : "–"}</td>
+        <td>${done ? `<span class="muted">done ${c.updated ? ago(c.updated) : ""}</span> <button class="btn ghost" data-cb="${esc(c.callback_id)}" data-to="open">reopen</button>`
+                   : `<button class="btn" data-cb="${esc(c.callback_id)}" data-to="done">Mark done</button>`}</td></tr>`;
+    }).join("");
+  $("callbacks").querySelectorAll("button[data-cb]").forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    await fetch("/api/callback", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ callback_id: b.dataset.cb, status: b.dataset.to }) });
+    load();
+  });
+  $("callbacks").querySelectorAll("a[data-call]").forEach((a) => a.onclick = () => {
+    OPEN = a.dataset.call; RANGE = "all";
+    $("range").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x.dataset.r === "all"));
+    render(); $("detail").scrollIntoView({ behavior: "smooth" });
+  });
+}
+$("showDone").onchange = () => callbacksTable();
+
+function render() {
+  const live = DATA.live && DATA.live.turns.length ? DATA.live : null;
+  $("live").innerHTML = live ? `Live call: <b>${esc(live.caller.name)}</b> · ${live.turns.length} turns so far` : "No call in progress";
+  callbacksTable(); callersTable(); tiles(); callsTable();
+}
+async function load() {
+  try {
+    DATA = await (await fetch("/api/calls")).json();
+    $("llm").innerHTML = `LLM <b>${esc(DATA.llm)}</b> · history ≤ ${DATA.history_budget} tokens`;
+    render();
+  } catch (e) { $("live").textContent = "Can't reach the agent"; }
+}
+$("caller").onchange = (e) => { CALLER = e.target.value; OPEN = null; render(); };
+$("range").querySelectorAll("button").forEach((b) => b.onclick = () => {
+  RANGE = b.dataset.r; $("range").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b)); render();
+});
+load();
+// refresh when a turn finishes or a call is saved (same event stream as the call page)
+const es = new EventSource("/events");
+let pending = null;
+es.onmessage = (m) => {
+  const ev = JSON.parse(m.data);
+  if (["done", "call_saved", "call", "callback", "callback_update"].includes(ev.type)) { clearTimeout(pending); pending = setTimeout(load, 300); }
+};
+</script>
+</body>
+</html>

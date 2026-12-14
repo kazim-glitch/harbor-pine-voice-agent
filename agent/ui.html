@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Harbor & Pine · Client line</title>
+<style>
+  :root {
+    --bg: #f5f2eb; --panel: #ffffff; --ink: #1c2925; --muted: #6a7a73; --line: #e4ded2;
+    --pine: #1f4d3f; --pine-deep: #12352b; --pine-soft: #e3ece7; --brass: #b8893b; --brass-soft: #f4ead8;
+    --rec: #c2473b; --good: #2f7d5a; --warn: #b7791f; --bad: #b4443a;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    --level: 0;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased;
+    background: radial-gradient(1200px 600px at 80% -10%, #e9efe9 0%, transparent 60%), var(--bg);
+    display: flex; flex-direction: column;
+  }
+  button { font: inherit; cursor: pointer; }
+
+  /* ---------- header ---------- */
+  header {
+    display: flex; align-items: center; gap: 14px; padding: 14px 24px;
+    border-bottom: 1px solid var(--line); background: rgba(255,255,255,.7); backdrop-filter: blur(8px);
+  }
+  .mark {
+    width: 38px; height: 38px; border-radius: 50%; background: var(--pine); color: #f5efe2;
+    display: grid; place-items: center; font-family: var(--serif); font-size: 15px; letter-spacing: .5px;
+  }
+  .brand { min-width: 0; }
+  .brand h1 { white-space: nowrap; margin: 0; font-family: var(--serif); font-weight: 600; font-size: 19px; letter-spacing: .2px; }
+  .brand p { margin: 1px 0 0; font-size: 12.5px; color: var(--muted); }
+  header .spacer { flex: 1; }
+  .badge {
+    min-width: 0; max-width: 46vw; overflow: hidden; text-overflow: ellipsis;
+    font-size: 12px; color: var(--muted); border: 1px solid var(--line); background: var(--panel);
+    padding: 5px 10px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge b { color: var(--ink); font-weight: 600; }
+  .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #b9c2be; margin-right: 6px; vertical-align: 1px; }
+  .dot.on { background: var(--good); box-shadow: 0 0 0 3px rgba(47,125,90,.15); }
+
+  /* ---------- layout ---------- */
+  main { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px;
+         width: 100%; max-width: 1120px; margin: 0 auto; padding: 20px 24px 0; }
+  @media (max-width: 900px) { main { grid-template-columns: minmax(0, 1fr); } aside { display: none; } }
+  @media (max-width: 640px) {
+    header { padding: 10px 14px; gap: 10px; } .brand p { display: none; } #llm { display: none; }
+    main { padding: 10px 14px 0; } .bubble { max-width: 88%; font-size: 14.5px; }
+    .controls { gap: 10px; } .seg button { padding: 5px 9px; font-size: 11.5px; }
+    .end { padding: 7px 11px; font-size: 12px; } .ptt { width: 80px; height: 80px; }
+    .start { margin-top: 4vh; } .start h2 { font-size: 24px; }
+  }
+  .conv { display: flex; flex-direction: column; min-height: 0; }
+  #log { flex: 1; overflow-y: auto; padding: 8px 4px 24px; scroll-behavior: smooth; }
+
+  /* ---------- start screen ---------- */
+  .start { margin: 8vh auto 0; max-width: 460px; text-align: center; }
+  .start .mark { width: 64px; height: 64px; font-size: 24px; margin: 0 auto 18px; }
+  .start h2 { font-family: var(--serif); font-weight: 600; font-size: 28px; margin: 0 0 10px; }
+  .start p { color: var(--muted); line-height: 1.55; margin: 0 0 26px; }
+  .cta {
+    display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 999px;
+    background: var(--pine); color: #fff; padding: 14px 26px; font-size: 16px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(31,77,63,.25); transition: transform .12s, background .12s;
+  }
+  .cta:hover { background: var(--pine-deep); transform: translateY(-1px); }
+  .start small { display: block; margin-top: 18px; color: var(--muted); font-size: 12.5px; }
+  .who { display: flex; gap: 8px; justify-content: center; margin: 0 0 18px; }
+  .who { flex-wrap: wrap; }
+  .who input { width: 170px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+               font: inherit; font-size: 14px; color: var(--ink); }
+  .who input:focus { outline: 2px solid var(--pine-soft); border-color: var(--pine); }
+  .rate { margin: 14px auto 0; padding: 14px 16px; max-width: 380px; border: 1px solid var(--line); border-radius: 14px;
+          background: var(--panel); text-align: center; color: var(--ink); }
+  .rate p { margin: 0 0 10px; font-size: 14px; }
+  .rate .stars { display: flex; gap: 6px; justify-content: center; margin-bottom: 10px; }
+  .rate .stars button { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg);
+                        font: 600 15px var(--sans); color: var(--ink); cursor: pointer; }
+  .rate .stars button.on { background: var(--pine); border-color: var(--pine); color: #fff; }
+  .rate textarea { width: 100%; box-sizing: border-box; min-height: 54px; border: 1px solid var(--line); border-radius: 10px;
+                   padding: 8px 10px; font: inherit; font-size: 13.5px; resize: vertical; }
+  .rate .row { display: flex; gap: 8px; justify-content: center; margin-top: 10px; align-items: center; }
+  .rate .row button { padding: 8px 16px; font-size: 13.5px; }
+  .rate .done { color: var(--good); font-size: 13.5px; }
+  a.badge { text-decoration: none; }
+  kbd { font-family: var(--sans); font-size: 11.5px; border: 1px solid var(--line); border-bottom-width: 2px;
+        border-radius: 5px; padding: 1px 6px; background: #fff; color: var(--ink); }
+
+  /* ---------- messages ---------- */
+  .msg { display: flex; gap: 10px; margin: 14px 0; animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .msg .av { flex: 0 0 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+             font-size: 11px; font-weight: 700; margin-top: 2px; }
+  .msg.agent .av { background: var(--pine); color: #f5efe2; font-family: var(--serif); font-weight: 600; }
+  .msg.user { flex-direction: row-reverse; }
+  .msg.user .av { background: var(--brass-soft); color: var(--brass); }
+  .bubble { max-width: 78%; padding: 11px 15px; border-radius: 16px; line-height: 1.5; font-size: 15px; }
+  .agent .bubble { background: var(--panel); border: 1px solid var(--line); border-top-left-radius: 6px;
+                   box-shadow: 0 1px 2px rgba(0,0,0,.03); }
+  .user .bubble { background: var(--pine); color: #fff; border-top-right-radius: 6px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .chip { border-radius: 999px; padding: 2px 9px; background: var(--pine-soft); color: var(--pine); font-weight: 500; }
+  .tag { border-radius: 999px; padding: 2px 9px; background: #f1eee7; color: var(--muted); }
+  .tag.cut { background: #fbeae7; color: var(--bad); }
+  .lat { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .lat.good { color: var(--good); } .lat.warn { color: var(--warn); } .lat.bad { color: var(--bad); }
+  .typing span { display: inline-block; width: 6px; height: 6px; margin-right: 4px; border-radius: 50%;
+                 background: #b9c2be; animation: blink 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+  .ended { margin: 22px auto; text-align: center; color: var(--muted); font-size: 14px; }
+  .ended .cta { margin-top: 12px; padding: 10px 20px; font-size: 14px; }
+
+  /* ---------- dock ---------- */
+  .dock { padding: 10px 0 18px; border-top: 1px solid var(--line); }
+  .sugg { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 12px; scrollbar-width: none; }
+  .sugg::-webkit-scrollbar { display: none; }
+  .sugg button { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+                 border-radius: 999px; padding: 7px 13px; font-size: 13px; transition: border-color .12s, background .12s; }
+  .sugg button:hover { border-color: var(--pine); background: var(--pine-soft); }
+  .controls { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+  .seg { justify-self: start; display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; background: var(--panel); }
+  .seg button { border: 0; background: transparent; padding: 6px 12px; border-radius: 999px; font-size: 12.5px; color: var(--muted); }
+  .seg button.on { background: var(--pine); color: #fff; }
+  .end { justify-self: end; border: 1px solid #ecd0cb; color: var(--bad); background: #fff;
+         border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
+  .end:hover { background: #fbeae7; }
+
+  .ptt-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .ptt {
+    position: relative; width: 92px; height: 92px; border-radius: 50%; border: 0; color: #fff;
+    background: radial-gradient(circle at 35% 30%, #2d6b58, var(--pine) 60%, var(--pine-deep));
+    box-shadow: 0 10px 28px rgba(31,77,63,.35), inset 0 -3px 8px rgba(0,0,0,.15);
+    display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none;
+    transition: transform .1s, background .2s;
+  }
+  .ptt svg { width: 34px; height: 34px; }
+  .ptt::before {                      /* mic-level ring */
+    content: ""; position: absolute; inset: -8px; border-radius: 50%;
+    border: 3px solid rgba(31,77,63,.18);
+    transform: scale(calc(1 + var(--level) * 0.35)); transition: transform 60ms linear, border-color .2s;
+  }
+  .ptt.recording { background: radial-gradient(circle at 35% 30%, #d8645a, var(--rec) 60%, #9c3329); transform: scale(1.06); }
+  .ptt.recording::before { border-color: rgba(194,71,59,.35); }
+  .ptt.thinking::after, .ptt.transcribing::after {
+    content: ""; position: absolute; inset: -8px; border-radius: 50%;
+    border: 3px solid transparent; border-top-color: var(--brass); animation: spin .9s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .ptt.speaking::before { border-color: rgba(184,137,59,.45); animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { transform: scale(1.12); } }
+  .ptt.nudge { animation: nudge .5s ease-in-out 2; }
+  @keyframes nudge { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+  .cta.nudge { animation: nudge .5s ease-in-out 2; }
+  .ptt:disabled { background: #c7cfcb; box-shadow: none; cursor: not-allowed; }
+  .state { font-size: 13px; color: var(--muted); min-height: 18px; text-align: center; }
+  .caption { display: none; margin: 0 auto 10px; max-width: 560px; text-align: center; font-size: 14px;
+             color: var(--ink); opacity: .8; font-style: italic; }
+  .caption.on { display: block; }
+  .caption .chip { font-style: normal; margin-left: 6px; }
+  .state b { color: var(--ink); font-weight: 600; }
+
+  .type { display: flex; gap: 8px; margin-top: 14px; }
+  .type input { flex: 1; border: 1px solid var(--line); background: var(--panel); border-radius: 999px;
+                padding: 10px 16px; font: inherit; font-size: 14px; color: var(--ink); outline: none; }
+  .type input:focus { border-color: var(--pine); box-shadow: 0 0 0 3px rgba(31,77,63,.1); }
+  .type button { border: 0; border-radius: 999px; padding: 0 18px; background: var(--ink); color: #fff; font-weight: 600; font-size: 14px; }
+
+  /* ---------- side panel ---------- */
+  aside { padding-bottom: 20px; overflow-y: auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .card h3 { margin: 0 0 12px; font-size: 12px; font-weight: 600; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+  .big { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+  .big small { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 4px; }
+  .sub { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .target { height: 6px; border-radius: 3px; background: #eee9df; margin-top: 12px; position: relative; overflow: hidden; }
+  .target i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--good); width: 0; transition: width .3s; }
+  .rows div { display: flex; justify-content: space-between; font-size: 13px; padding: 5px 0; border-bottom: 1px dashed #eee9df; }
+  .rows div:last-child { border-bottom: 0; }
+  .rows span:last-child { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .stack { display: flex; height: 10px; border-radius: 5px; overflow: hidden; margin: 6px 0 10px; background: #eee9df; }
+  .stack i { display: block; height: 100%; }
+  .k-stt { background: #7aa595; } .k-ret { background: #c9b27c; } .k-llm { background: var(--pine); } .k-tts { background: var(--brass); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 11.5px; color: var(--muted); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .ask details { border-top: 1px solid #eee9df; }
+  .ask details:first-of-type { border-top: 0; }
+  .ask summary { cursor: pointer; list-style: none; padding: 8px 0; font-size: 13.5px; font-weight: 600; display: flex; justify-content: space-between; }
+  .ask summary::-webkit-details-marker { display: none; }
+  .ask summary::after { content: "+"; color: var(--muted); font-weight: 400; }
+  .ask details[open] summary::after { content: "–"; }
+  .ask button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 6px 8px;
+                margin: 0 -8px 2px; width: calc(100% + 16px); border-radius: 8px; font-size: 13px; color: var(--ink); }
+  .ask button:hover { background: var(--pine-soft); }
+  .ask button small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 1px; }
+  .note { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px); opacity: 0;
+           background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13.5px;
+           max-width: min(560px, 90vw); transition: all .25s; pointer-events: none; z-index: 10; }
+  .toast.show { opacity: 1; transform: translateX(-50%); }
+  .hidden { display: none !important; }
+  .askbtn { display: none; cursor: pointer; color: var(--pine); font-weight: 600; }
+  .llm-side { display: none; font-size: 12px; color: var(--muted); margin: -4px 0 14px; }
+  @media (max-width: 900px) {
+    .askbtn { display: inline-block; } #llm { display: none; } .llm-side { display: block; }
+    .brand p { display: none; }
+    body.drawer .ask { order: -1; } body.drawer .llm-side { order: -2; }
+    body.drawer aside { display: flex; flex-direction: column; overflow-y: auto; position: fixed; top: 0; right: 0; bottom: 0; width: min(340px, 92vw);
+                        background: var(--bg); padding: 16px; z-index: 20; box-shadow: -12px 0 40px rgba(0,0,0,.15); }
+    body.drawer::after { content: ""; position: fixed; inset: 0; background: rgba(20,30,27,.25); z-index: 15; }
+  }
+  @media (max-width: 900px) { #llm { display: none; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="mark">H&amp;P</div>
+  <div class="brand"><h1>Harbor &amp; Pine Wealth</h1><p>Client line · voice assistant</p></div>
+  <div class="spacer"></div>
+  <span class="badge" id="conn"><span class="dot" id="connDot"></span><span id="connText">Connecting…</span></span>
+  <span class="badge" id="llm">LLM <b>…</b></span>
+  <a class="badge" href="/dashboard" target="_blank" rel="noopener" title="Calls by caller: latency, tokens, ratings">Dashboard</a>
+  <button class="badge askbtn" id="askBtn">What can I ask?</button>
+</header>
+
+<main>
+  <section class="conv">
+    <div id="log">
+      <div class="start" id="start">
+        <div class="mark">H&amp;P</div>
+        <h2>How can we help today?</h2>
+        <p>Ask about fees, account minimums, wires and withdrawals, RMDs and Roth conversions, or office hours.
+           Answers come only from Harbor &amp; Pine's own knowledge base.</p>
+        <div class="who">
+          <input id="callerName" placeholder="Your name (optional)" autocomplete="name" maxlength="60">
+          <input id="callerId" placeholder="Customer ID (optional)" maxlength="60">
+          <input id="callerPhone" placeholder="Phone (optional)" maxlength="30" autocomplete="tel" inputmode="tel">
+        </div>
+        <button class="cta" id="startBtn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+          Start call
+        </button>
+        <small>Then hold the green button, or hold <kbd>Space</kbd>, while you talk.</small>
+      </div>
+    </div>
+
+    <div class="dock hidden" id="dock">
+      <div class="sugg" id="sugg"></div>
+      <div class="caption" id="caption" aria-live="polite"></div>
+      <div class="controls">
+        <div class="seg" id="modeSeg">
+          <button data-mode="ptt" class="on">Hold to talk</button>
+          <button data-mode="auto">Hands-free</button>
+        </div>
+        <div class="ptt-wrap">
+          <button class="ptt" id="ptt" aria-label="Hold to talk">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0"/><path d="M12 17v4"/><path d="M8 21h8"/></svg>
+          </button>
+          <div class="state" id="state">Hold to talk</div>
+        </div>
+        <button class="end" id="endBtn">End call</button>
+      </div>
+      <form class="type" id="typeForm">
+        <input id="typeIn" placeholder="Or type a question…" autocomplete="off">
+        <button type="submit">Ask</button>
+      </form>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h3>Voice-to-voice p50</h3>
+      <div class="big" id="p50">–<small>s</small></div>
+      <div class="sub" id="p50sub">Target under 1.5 s · 0 turns</div>
+      <div class="target"><i id="p50bar"></i></div>
+    </div>
+    <div class="card">
+      <h3>Last turn</h3>
+      <div class="stack" id="stack"></div>
+      <div class="legend">
+        <span><i class="k-stt"></i>Speech-to-text</span><span><i class="k-ret"></i>Retrieval</span>
+        <span><i class="k-llm"></i>LLM first word</span><span><i class="k-tts"></i>First audio</span>
+      </div>
+      <div class="rows" id="lastRows" style="margin-top:10px">
+        <div><span>Speech-to-text</span><span>–</span></div>
+        <div><span>Retrieval</span><span>–</span></div>
+        <div><span>LLM first word</span><span>–</span></div>
+        <div><span>First audio</span><span>–</span></div>
+        <div><span><b>Voice-to-voice</b></span><span>–</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Tokens this session</h3>
+      <div class="rows" id="tokRows">
+        <div><span>LLM calls</span><span>0</span></div>
+        <div><span>Input</span><span>0</span></div>
+        <div><span>Output</span><span>0</span></div>
+        <div><span><b>Total</b></span><span>0</span></div>
+      </div>
+    </div>
+    <div class="llm-side" id="llmSide"></div>
+    <div class="card ask">
+      <h3>What you can ask</h3>
+      <div id="samples"></div>
+    </div>
+    <div class="card note">
+      Hold to talk: the mic records only while you hold, and letting go sends your question right away.
+      Holding while the agent is talking cuts it off. Hands-free works best with headphones.
+      <div id="micName" style="margin-top:8px;font-weight:600;color:var(--ink)"></div>
+    </div>
+  </aside>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const log = $("log"), ptt = $("ptt"), stateEl = $("state");
+let S = { mode: "ptt", mic: true, call: false, status: "idle", pending: null, holding: false, ever: false };
+
+// ---------- helpers ----------
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const prettySource = (f) => f.replace(/\.md$/, "").replace(/^\d+-/, "").replace(/-/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const secs = (ms) => (ms == null ? "–" : (ms / 1000).toFixed(2) + " s");
+const msTxt = (ms) => (ms == null ? "–" : ms < 10 ? ms.toFixed(1) + " ms" : Math.round(ms) + " ms");
+const latClass = (ms) => (ms == null ? "" : ms < 1500 ? "good" : ms < 2000 ? "warn" : "bad");
+function toast(msg, ms = 4200) { const t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), ms); }
+function post(path, body) { return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) }).catch(() => toast("Lost connection to the agent")); }
+function scroll() { log.scrollTop = log.scrollHeight; }
+
+function addMsg(who, html) {
+  const el = document.createElement("div");
+  el.className = "msg " + who;
+  el.innerHTML = `<div class="av">${who === "agent" ? "H&amp;P" : "You"}</div><div><div class="bubble">${html}</div></div>`;
+  log.appendChild(el); scroll();
+  return el;
+}
+const TYPING = '<span class="typing"><span></span><span></span><span></span></span>';
+
+// ---------- status / button ----------
+const LABEL = {
+  idle: () => S.mode === "auto" ? "<b>Listening</b> · just talk" : "Hold to talk",
+  recording: () => "<b>Listening…</b> release to send",
+  transcribing: () => "Got it…",
+  thinking: () => "Thinking…",
+  speaking: () => S.mode === "auto" ? "<b>Speaking</b> · talk or click to interrupt" : "<b>Speaking</b> · hold to interrupt",
+  ended: () => "Call ended",
+};
+function setStatus(st, hint) {
+  S.status = st;
+  if (st === "speaking" || st === "ended") $("caption").classList.remove("on");
+  ptt.className = "ptt " + st;
+  if (S.holding && st !== "recording") ptt.classList.add("recording");
+  stateEl.innerHTML = hint ? esc(hint) : !S.mic && st !== "ended" ? "Microphone off · type below" : (LABEL[st] || LABEL.idle)();
+  ptt.disabled = !S.mic || !S.call;
+}
+
+// ---------- call screens ----------
+function showCall(on) {
+  S.call = on;
+  $("start").classList.toggle("hidden", on || S.ever);
+  $("dock").classList.toggle("hidden", !on);
+  setStatus(on ? "idle" : "ended");
+}
+function endedCard(stats, reason) {
+  const el = document.createElement("div");
+  el.className = "ended";
+  const p50 = stats && stats.p50_v2v != null ? ` · p50 ${secs(stats.p50_v2v)}` : "";
+  const tok = stats ? ` · ${stats.tokens.total_tokens.toLocaleString()} tokens` : "";
+  el.innerHTML = `Call ended${reason ? ` (${esc(reason)})` : ""} · ${stats ? stats.turns : 0} turns${p50}${tok}<br><button class="cta">Start a new call</button>`;
+  el.querySelector("button").onclick = startCall;
+  log.appendChild(el); scroll();
+}
+for (const k of ["callerName", "callerId", "callerPhone"]) {
+  $(k).value = localStorage.getItem("hp." + k) || "";
+  $(k).addEventListener("change", () => localStorage.setItem("hp." + k, $(k).value.trim()));
+}
+function startCall() {
+  S.ever = true; $("start").classList.add("hidden"); showCall(true);
+  post("/api/call/start", { caller_name: $("callerName").value.trim(), caller_id: $("callerId").value.trim(),
+                            caller_phone: $("callerPhone").value.trim() });
+}
+// ---------- end of call: the caller's rating, saved with the call ----------
+function rateCard(callId, rating) {
+  const el = document.createElement("div");
+  el.className = "rate";
+  el.innerHTML = `<p>${rating ? `You rated this call <b>${rating}/5</b> by voice. Anything to add?` : "How did this call go?"}</p>
+    <div class="stars">${[1, 2, 3, 4, 5].map((n) => `<button data-n="${n}" class="${n === rating ? "on" : ""}" aria-label="${n} out of 5">${n}</button>`).join("")}</div>
+    <textarea placeholder="Optional: what worked, what didn't?" maxlength="500"></textarea>
+    <div class="row"><button class="cta">Send feedback</button></div>`;
+  let pick = rating || null;
+  el.querySelectorAll(".stars button").forEach((b) => b.onclick = () => {
+    pick = +b.dataset.n; el.querySelectorAll(".stars button").forEach((x) => x.classList.toggle("on", +x.dataset.n === pick));
+  });
+  el.querySelector(".row button").onclick = () => {
+    const comment = el.querySelector("textarea").value.trim();
+    if (!pick && !comment) return;
+    post("/api/feedback", { call_id: callId, rating: pick, comment });
+    el.innerHTML = `<span class="done">Thanks — your feedback is saved with this call.</span>`;
+  };
+  const ended = [...log.querySelectorAll(".ended")].pop();
+  (ended || log).appendChild(el); scroll();
+}
+$("startBtn").onclick = startCall;
+$("askBtn").onclick = (e) => { e.stopPropagation(); document.body.classList.toggle("drawer"); };
+document.addEventListener("click", (e) => {
+  if (document.body.classList.contains("drawer") && !e.target.closest("aside")) document.body.classList.remove("drawer");
+});
+$("endBtn").onclick = () => { post("/api/call/end"); };
+
+// ---------- stats ----------
+function renderStats(st) {
+  if (!st) return;
+  $("p50").innerHTML = (st.p50_v2v == null ? "–" : (st.p50_v2v / 1000).toFixed(2)) + "<small>s</small>";
+  $("p50").className = "big lat " + latClass(st.p50_v2v);
+  $("p50sub").textContent = `Target under 1.5 s · ${st.turns} turn${st.turns === 1 ? "" : "s"}` + (st.p95_v2v != null ? ` · p95 ${secs(st.p95_v2v)}` : "");
+  $("p50bar").style.width = st.p50_v2v == null ? "0" : Math.min(100, (st.p50_v2v / 2000) * 100) + "%";
+  $("p50bar").style.background = getComputedStyle(document.documentElement).getPropertyValue(st.p50_v2v < 1500 ? "--good" : st.p50_v2v < 2000 ? "--warn" : "--bad");
+  const t = st.tokens || {};
+  const v = [t.llm_calls || 0, t.total_input_tokens || 0, t.output_tokens || 0, t.total_tokens || 0];
+  [...$("tokRows").children].forEach((row, i) => (row.lastElementChild.textContent = v[i].toLocaleString()));
+}
+function renderLast(lat) {
+  const parts = [["stt", "k-stt"], ["retrieval", "k-ret"], ["ttft", "k-llm"], ["tts_first_audio", "k-tts"]];
+  const total = parts.reduce((a, [k]) => a + (lat[k] || 0), 0) || 1;
+  $("stack").innerHTML = parts.map(([k, c]) => `<i class="${c}" style="width:${((lat[k] || 0) / total) * 100}%"></i>`).join("");
+  const vals = [lat.stt, lat.retrieval, lat.ttft, lat.tts_first_audio, lat.v2v];
+  [...$("lastRows").children].forEach((row, i) => {
+    row.lastElementChild.textContent = i === 4 ? secs(vals[i]) : msTxt(vals[i]);
+    if (i === 4) row.lastElementChild.className = "lat " + latClass(vals[i]);
+  });
+}
+
+// ---------- events from the agent ----------
+const TAGS = { greeting: "small talk", ack: "small talk", thanks: "small talk", repeat: "repeated", goodbye: "rating asked", rating: "rating", callback: "callback",
+               unclear: "didn't catch that", not_in_kb: "outside the knowledge base", out_of_scope: "out of scope",
+               no_content: "no question", too_long: "too long", call_limit: "call limit reached" };
+function onEvent(ev) {
+  switch (ev.type) {
+    case "hello":
+      $("llm").innerHTML = `LLM <b>${esc(ev.llm)}</b>`;
+      $("llmSide").innerHTML = `LLM: <b>${esc(ev.llm)}</b>` +
+        (ev.mic_name ? `<br>Mic: <b>${esc(ev.mic_name)}</b>` : "");
+      $("micName").textContent = ev.mic_name ? "Mic: " + ev.mic_name : "";
+      S.mic = ev.mic; S.mode = ev.mode === "auto" ? "auto" : "ptt";
+      document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
+      if (!ev.mic) { $("modeSeg").style.visibility = "hidden"; }
+      $("sugg").innerHTML = "";
+      (ev.suggested || []).forEach((q) => {
+        const b = document.createElement("button"); b.textContent = q;
+        b.onclick = () => ask(q); $("sugg").appendChild(b);
+      });
+      $("samples").innerHTML = "";
+      const topics = {};
+      (ev.samples || []).forEach((x) => (topics[x.topic] = topics[x.topic] || []).push(x));
+      Object.entries(topics).forEach(([topic, items], i) => {
+        const d = document.createElement("details"); if (i === 0) d.open = true;
+        d.innerHTML = `<summary>${esc(topic)}</summary>`;
+        items.forEach((x) => {
+          const b = document.createElement("button");
+          b.innerHTML = `${esc(x.q)}<small>${esc(x.a)}</small>`;
+          b.onclick = () => { document.body.classList.remove("drawer"); ask(x.q); }; d.appendChild(b);
+        });
+        $("samples").appendChild(d);
+      });
+      renderStats(ev.stats);
+      if (ev.call_active) {
+        S.ever = true; showCall(true);
+        [...log.querySelectorAll(".msg, .ended")].forEach((n) => n.remove());
+        S.pending = null;
+        (ev.transcript || []).forEach((e) => onEvent(e));      // page reloaded mid-call: rebuild it
+      }
+      break;
+    case "status": setStatus(ev.state, ev.hint); break;
+    case "user":
+      $("caption").classList.remove("on");
+      addMsg("user", esc(ev.text));
+      S.pending = addMsg("agent", TYPING);
+      break;
+    case "agent":
+      if (!S.pending) S.pending = addMsg("agent", "");
+      S.pending.querySelector(".bubble").innerHTML = esc(ev.text);
+      scroll();
+      if (ev.final) S.pending = null;          // the opening line: no latency to show
+      break;
+    case "barge_in":
+      if (S.pending) S.pending.classList.add("cut");
+      break;
+    case "hearing":                              // live caption: the words so far + the page we'd answer from
+      $("caption").innerHTML = `“${esc(ev.text)}”` +
+        (ev.sources || []).map((s) => ` <span class="chip">${esc(prettySource(s))}</span>`).join("");
+      $("caption").classList.add("on");
+      break;
+    case "superseded": {                         // you kept talking: that half-sentence joins the next one
+      if (S.pending) { S.pending.remove(); S.pending = null; }
+      const mine = log.querySelectorAll(".msg.user");
+      if (mine.length) mine[mine.length - 1].remove();
+      toast("Still listening… I'll take that together with what you say next.", 2500);
+      break;
+    }
+    case "done": {
+      const el = S.pending || addMsg("agent", esc(ev.text));
+      el.querySelector(".bubble").innerHTML = esc(ev.text) || "<i>(stopped)</i>";
+      const meta = document.createElement("div"); meta.className = "meta";
+      const bits = [];
+      (ev.sources || []).slice(0, 2).forEach((s) => bits.push(`<span class="chip" title="${esc(s)}">${esc(prettySource(s))}</span>`));
+      if (ev.blocked) bits.push(`<span class="tag">${TAGS[ev.blocked] || esc(ev.blocked)}</span>`);
+      if (ev.cache_hit) bits.push(`<span class="tag">saved answer</span>`);
+      if (ev.followup) bits.push(`<span class="tag">follow-up</span>`);
+      if (ev.interrupted) bits.push(`<span class="tag cut">interrupted</span>`);
+      if (ev.callback) bits.push(`<span class="tag" title="the team will call back; see the dashboard">callback booked</span>`);
+      if (ev.unsupported && ev.unsupported.length) bits.push(`<span class="tag cut" title="numbers not found in the pages it was given">⚠ unchecked numbers: ${esc(ev.unsupported.join(", "))}</span>`);
+      if (ev.latency && ev.latency.v2v != null) bits.push(`<span class="lat ${latClass(ev.latency.v2v)}" title="end of your speech → first audio">${secs(ev.latency.v2v)}</span>`);
+      meta.innerHTML = bits.join("");
+      el.querySelector(".bubble").parentElement.appendChild(meta);
+      S.pending = null;
+      if (ev.latency) renderLast(ev.latency);
+      renderStats(ev.stats);
+      if (ev.ended) { showCall(false); endedCard(ev.stats, ev.reason); }
+      scroll();
+      break;
+    }
+    case "ended": showCall(false); endedCard(ev.stats, ev.reason); break;
+    case "call_saved": rateCard(ev.call_id, ev.rating); break;
+    case "level":
+      document.documentElement.style.setProperty("--level", Math.min(1, ev.rms * 12).toFixed(3));
+      speechHint(ev.rms);
+      break;
+    case "mode":
+      S.mode = ev.mode;
+      document.querySelectorAll("#modeSeg button").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
+      setStatus(S.status);
+      break;
+    case "error":
+      toast(/logged in|login/i.test(ev.message)
+        ? "The claude CLI isn't signed in. In a terminal run: claude, then /login (once). Then restart the agent."
+        : ev.message, 8000);
+      break;
+  }
+}
+
+// You talked, but nothing is recording: say why (hold-to-talk only records while held).
+let loud = 0, lastHint = 0;
+function speechHint(rms) {
+  loud = rms > 0.03 ? loud + 1 : Math.max(0, loud - 1);
+  if (loud < 4 || Date.now() - lastHint < 4000) return;            // ~240 ms of speech, at most every 4 s
+  loud = 0;
+  if (!S.call && S.mic) {
+    lastHint = Date.now();
+    toast("I can hear you, but no call is running yet. Press Start call, then hold the green button (or Space) while you talk.");
+    $("startBtn").classList.add("nudge"); setTimeout(() => $("startBtn").classList.remove("nudge"), 1000);
+  } else if (S.call && S.mode === "ptt" && !S.holding && S.status === "idle") {
+    lastHint = Date.now();
+    stateEl.innerHTML = "<b>Hold the button</b> (or Space) while you talk";
+    ptt.classList.add("nudge"); setTimeout(() => ptt.classList.remove("nudge"), 1000);
+  }
+}
+
+function connect() {
+  const es = new EventSource("/events");
+  es.onopen = () => { $("connDot").classList.add("on"); $("connText").textContent = "Agent connected"; };
+  es.onmessage = (m) => onEvent(JSON.parse(m.data));
+  es.onerror = () => { $("connDot").classList.remove("on"); $("connText").textContent = "Reconnecting…"; };
+}
+connect();
+
+// ---------- talking ----------
+function down() {
+  if (!S.call || !S.mic || S.holding) return;
+  if (S.mode === "auto") { if (S.status === "speaking" || S.status === "thinking") post("/api/stop"); return; }
+  S.holding = true; ptt.classList.add("recording"); setStatus("recording");
+  post("/api/ptt/down");
+}
+function up() {
+  if (!S.holding) return;
+  S.holding = false; ptt.classList.remove("recording");
+  post("/api/ptt/up");
+  setStatus("transcribing");
+}
+ptt.addEventListener("pointerdown", (e) => { e.preventDefault(); ptt.setPointerCapture(e.pointerId); down(); });
+ptt.addEventListener("pointerup", up);
+ptt.addEventListener("pointercancel", up);
+ptt.addEventListener("contextmenu", (e) => e.preventDefault());
+const typing = () => document.activeElement === $("typeIn");
+window.addEventListener("keydown", (e) => {
+  if (e.code !== "Space" || typing() || e.repeat) return;
+  e.preventDefault(); down();
+});
+window.addEventListener("keyup", (e) => { if (e.code === "Space" && !typing()) { e.preventDefault(); up(); } });
+window.addEventListener("blur", up);
+
+document.querySelectorAll("#modeSeg button").forEach((b) => (b.onclick = () => post("/api/mode", { mode: b.dataset.mode })));
+function ask(text) {
+  if (!S.call) { startCall(); setTimeout(() => post("/api/ask", { text }), 50); return; }
+  post("/api/ask", { text });
+}
+$("typeForm").onsubmit = (e) => { e.preventDefault(); const v = $("typeIn").value.trim(); if (v) { ask(v); $("typeIn").value = ""; } };
+</script>
+</body>
+</html>

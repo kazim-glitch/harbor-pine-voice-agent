@@ -1,0 +1,6 @@
+anthropic>=0.75
+faster-whisper>=1.1
+kokoro-onnx>=0.4
+sounddevice>=0.5
+numpy>=1.26
+pytest>=8
